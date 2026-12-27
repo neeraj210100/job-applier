@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ApplyPilot — find matching jobs, prefill applications, and apply after your approval.">
+  <title>ApplyPilot — your job search, on autopilot</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation"></aside>
+    <div class="sidebar-scrim" id="sidebar-scrim" data-action="close-sidebar"></div>
+    <div class="main-col">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" data-action="toggle-sidebar" aria-label="Open navigation"></button>
+        <div class="topbar-title">
+          <span class="eyebrow" id="page-eyebrow">ApplyPilot</span>
+          <h2 id="page-title">Dashboard</h2>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn ghost sm hide-sm" href="/demo-board" target="_blank" rel="noopener">Demo Board ↗</a>
+          <button class="btn primary sm" id="global-fetch-btn" data-action="fetch-now">
+            <span class="btn-label">Fetch now</span>
+          </button>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1">
+        <div class="boot-loader"><span class="spinner"></span><p>Starting ApplyPilot…</p></div>
+      </main>
+    </div>
+  </div>
+  <div id="drawer-root"></div>
+  <div id="modal-root"></div>
+  <div id="toasts" aria-live="polite" aria-atomic="false"></div>
+  <noscript><div class="noscript">ApplyPilot needs JavaScript enabled to run.</div></noscript>
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/jobs.js"></script>
+  <script src="/static/js/applications.js"></script>
+  <script src="/static/js/setup.js"></script>
+</body>
+</html>
