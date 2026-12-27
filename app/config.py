@@ -48,7 +48,7 @@ def _env_bool(name: str, default: bool) -> bool:
 class Settings:
     """All mutable state lives under ``data_dir``; nothing is written elsewhere."""
 
-    data_dir: Path = field(default_factory=lambda: Path(os.getenv("APPLYPILOT_DATA_DIR", str(BASE_DIR / "data"))))
+    data_dir: Path = field(default_factory=lambda: Path((os.getenv("APPLYPILOT_DATA_DIR") or "").strip() or str(BASE_DIR / "data")))
     host: str = field(default_factory=lambda: os.getenv("APPLYPILOT_HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.getenv("APPLYPILOT_PORT", "8000")))
     public_base_url: str = field(default_factory=lambda: os.getenv("APPLYPILOT_PUBLIC_BASE_URL", "").strip())
@@ -61,9 +61,15 @@ class Settings:
 
     def __post_init__(self) -> None:
         self.data_dir = Path(self.data_dir).expanduser().resolve()
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        for sub in ("uploads", "tailored", "screenshots", "covers", "demo_uploads"):
-            (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
+        try:
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            for sub in ("uploads", "tailored", "screenshots", "covers", "demo_uploads"):
+                (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError(
+                f"Cannot create or write to the data directory {self.data_dir}: {exc}. "
+                "Set APPLYPILOT_DATA_DIR to a writable location."
+            ) from exc
         if not self.public_base_url:
             self.public_base_url = f"http://{self.host}:{self.port}"
         self.public_base_url = self.public_base_url.rstrip("/")
