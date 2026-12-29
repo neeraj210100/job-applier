@@ -5,7 +5,8 @@ import json
 import httpx
 import pytest
 
-from app.platforms import AdzunaAdapter, GreenhouseAdapter, LeverAdapter, RemoteOkAdapter
+from app.platforms import AdzunaAdapter, GreenhouseAdapter, InstahyreAdapter, LeverAdapter, RemoteOkAdapter
+from app.platforms import instahyre as instahyre_module
 from app.platforms.base import AdapterError, clean_tokens
 from app.profile_defaults import SAMPLE_PROFILE, normalize_profile
 
@@ -146,3 +147,68 @@ def test_remoteok_validate_and_filtering():
     assert j.title == "Python Backend Engineer" and j.company == "DevCo" and j.remote is True
     assert j.apply_url == "https://apply.devco.example/jobs/2" and "$100,000" in j.salary
     assert "FastAPI" in j.description and "<p>" not in j.description
+
+
+def test_instahyre_validate_defaults_and_clamps():
+    a = InstahyreAdapter()
+    cfg, sec = a.validate({"skills": "Python, FastAPI; python\nDjango", "limit": 999}, {})
+    assert cfg == {"skills": ["python", "fastapi", "django"], "limit": 30, "include_sourced": "false"} and sec == {}
+    cfg, _ = a.validate({"limit": "x", "include_sourced": "true"}, {})
+    assert cfg == {"skills": [], "limit": 15, "include_sourced": "true"}
+
+
+def test_instahyre_fetch_parsing_filters_sourced_and_loads_details(monkeypatch):
+    monkeypatch.setattr(instahyre_module, "DETAIL_DELAY_SECONDS", 0)
+    a = InstahyreAdapter()
+    cfg, sec = a.validate({"limit": 10, "include_sourced": "false"}, {})
+    seen_search = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "/employer_public_jobs/" in url:
+            job_id = url.rsplit("/", 1)[-1]
+            if job_id == "222":
+                return httpx.Response(429, json={"error": "throttled"})
+            return httpx.Response(200, json={
+                "id": 111, "hiring_company_name": "Acme Tech", "title": "Backend Engineer",
+                "locations": ["Bangalore", "Work From Home"], "keywords": ["Python", "FastAPI"],
+                "description": "<p>Build <b>Python</b> APIs with FastAPI.</p>", "workex_min": 2, "workex_max": 5,
+                "is_internship": False,
+            })
+        seen_search.update(dict(request.url.params))
+        return httpx.Response(200, json={"meta": {"total_count": 3}, "objects": [
+            {"id": 111, "title": "Backend Engineer", "locations": "Bangalore, Work From Home",
+             "keywords": ["Python"], "is_sourced": False,
+             "public_url": "https://www.instahyre.com/job-111-backend-engineer/",
+             "employer": {"company_name": "Acme"}},
+            {"id": 999, "title": "Sourced Copy", "locations": "Pune", "keywords": [], "is_sourced": True,
+             "public_url": "https://www.instahyre.com/job-999/", "employer": {"company_name": "CopyCo"}},
+            {"id": 222, "title": "Data Engineer", "locations": "Hyderabad", "keywords": ["Spark"],
+             "is_sourced": False, "public_url": "https://www.instahyre.com/job-222-data-engineer/",
+             "employer": {"company_name": "DataCo"}},
+        ]})
+
+    with mock_client(handler) as http:
+        res = a.fetch(config=cfg, secrets=sec, profile=PROFILE, http=http, base_url="")
+    assert seen_search["skills"] == "python,fastapi"  # profile skills fallback
+    assert seen_search["limit"] == "10"
+    assert len(res.listings) == 2
+    first, second = res.listings
+    assert first.platform == "instahyre" and first.external_id == "111"
+    assert first.title == "Backend Engineer" and first.company == "Acme" and first.remote is True
+    assert first.apply_url == "https://www.instahyre.com/job-111-backend-engineer/"
+    assert "FastAPI" in first.description and "<p>" not in first.description
+    assert "Python" in first.tags and "FastAPI" in first.tags and "Bangalore" in first.location
+    assert second.external_id == "222" and second.description == ""
+    assert len(res.warnings) == 1 and "description" in res.warnings[0]
+
+
+def test_instahyre_cloudflare_block_raises_clear_error(monkeypatch):
+    monkeypatch.setattr(instahyre_module, "DETAIL_DELAY_SECONDS", 0)
+    a = InstahyreAdapter()
+    cfg, sec = a.validate({}, {})
+    resp = httpx.Response(403, text="<html><title>Just a moment...</title>cf-chl</html>")
+    with mock_client(lambda req: resp) as http:
+        with pytest.raises(AdapterError) as ei:
+            a.fetch(config=cfg, secrets=sec, profile=PROFILE, http=http, base_url="")
+    assert "Cloudflare" in str(ei.value) and "does not bypass" in str(ei.value)

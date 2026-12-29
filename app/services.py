@@ -243,6 +243,9 @@ class AppServices:
             return f"Adzuna · {str(config.get('country', 'in')).upper()}"
         if adapter.key == "remoteok":
             return "Remote OK"
+        if adapter.key == "instahyre":
+            skills = config.get("skills") or []
+            return "Instahyre · " + (", ".join(skills[:3]) + ("…" if len(skills) > 3 else "") if skills else "profile skills")
         return adapter.name
 
     def create_account(self, payload: dict) -> dict:

@@ -6,6 +6,7 @@ from .adzuna import AdzunaAdapter
 from .base import AdapterError, FetchResult, JobListing, PlatformAdapter
 from .demo import DemoAdapter
 from .greenhouse import GreenhouseAdapter
+from .instahyre import InstahyreAdapter
 from .lever import LeverAdapter
 from .remoteok import RemoteOkAdapter
 
@@ -17,6 +18,7 @@ _ADAPTERS: dict[str, PlatformAdapter] = {
         LeverAdapter(),
         RemoteOkAdapter(),
         AdzunaAdapter(),
+        InstahyreAdapter(),
     )
 }
 

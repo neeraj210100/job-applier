@@ -75,12 +75,49 @@ To test your own resume first, go to **Resume & CV** → upload → **Profile** 
 | **Lever** | Public [Postings API](https://github.com/lever/postings-api) per company slug | **Full auto-fill + submit** | None (public) | Enter slugs from `jobs.lever.co/<company>`. Handles Yes/No cards and EEO sections. |
 | **Remote OK** | Public JSON feed | Assisted (opens employer site) | None | Filter by keywords. ApplyPilot tracks manual applications. |
 | **Adzuna** | Official [Jobs API](https://developer.adzuna.com/) | Assisted (opens employer site) | `app_id` + `app_key`, encrypted | Free API key from Adzuna. Results clamped to 5–50 per fetch. |
+| **Instahyre** | Public unauthenticated job-search feed | Assisted (opens the Instahyre posting) | None | India tech roles. Filter by skills; sourced third-party copies hidden by default. Applying on Instahyre requires your login, so it is tracked as a manual application. |
 
 ### About credentials and login-gated networks
 
-ApplyPilot's vault encrypts platform credentials at rest and never returns them to the browser. **Adzuna** is the supported credential-based source (API ID + key).
+ApplyPilot's vault encrypts platform credentials at rest and never returns them to the browser. **Adzuna** is the supported credential-based source (API ID + key). **Instahyre** is supported for discovery through its public job-search feed with no credentials; its applications open on Instahyre after you sign in and are tracked as assisted/manual applications.
 
 Networks such as **LinkedIn, Naukri and Indeed are intentionally not automated**: their terms prohibit bots/scraping and they use aggressive anti-bot controls. ApplyPilot does not store those logins, does not scrape them, does not embed inside login walls, and **never solves or bypasses CAPTCHAs**. If a CAPTCHA or human-verification challenge appears during prepare or submit, the application is handed back to you as **Needs attention** with instructions and a screenshot. A job on other platforms can still be applied to manually and tracked in a spreadsheet, but it will not appear in ApplyPilot's pipeline automatically.
+
+---
+
+### Connect each job portal — step by step
+
+All sources are connected from **Job platforms** (`http://127.0.0.1:8000/#/platforms`): click **Connect** on the platform card, fill the fields below, press **Connect source**, then **Fetch now**. Connected cards can be paused, edited, or removed at any time.
+
+1. **Demo Board (built-in, no setup)**
+   - Click **Connect** on the Demo Board card → leave the label blank → **Connect source**. It needs no fields or credentials.
+   - Press **Fetch now** to load 10 sandbox jobs; prepare → review → **Approve & submit** works end to end.
+
+2. **Greenhouse (public ATS boards, auto-apply)**
+   - Open a company's careers page and copy the board token from the URL: `boards.greenhouse.io/<token>` or `job-boards.greenhouse.io/<token>` (for example, `figma` or `gitlab`). You can paste full URLs instead of tokens.
+   - In **Job platforms → Greenhouse → Connect**, enter one or more tokens/URLs in **Company board tokens** (comma or newline separated; e.g. `gitlab, figma`). No credentials needed. Connect, then **Fetch now**.
+   - Jobs get **Prepare application** with full prefill + approval-gated submit.
+
+3. **Lever (public ATS boards, auto-apply)**
+   - Find the company slug in any Lever job URL: `jobs.lever.co/<company>` (for example, `leverdemo` or `netflix`).
+   - Enter the slug(s) in **Company slugs** (comma or newline separated; URLs are accepted too). No credentials needed. Connect, then **Fetch now**.
+   - Jobs get **Prepare application** with full prefill + approval-gated submit.
+
+4. **Remote OK (public remote-jobs feed, assisted apply)**
+   - Connect with **Optional role keywords** left blank for the latest jobs, or comma-separated keywords (e.g. `python, backend`) to filter; set **Maximum jobs per fetch** (5–100).
+   - No credentials needed. After fetching, open a job and press **Open application** to go to the employer's site; apply there and click **Track as manual**, then **Mark as applied** on the application once submitted.
+
+5. **Adzuna (official Jobs API, requires free API key)**
+   - Sign up at [developer.adzuna.com](https://developer.adzuna.com/), create an app, and copy its **App ID** and **App Key**.
+   - In **Adzuna → Connect**, choose the **Country**, optionally set **Job keywords** and **Location** (blank fields fall back to your target role and city), and set **Results per fetch** (5–50) and **Posted within (days)**.
+   - Paste the **Adzuna App ID** and **Adzuna App Key**. They are encrypted with the local vault (`.vault.key` / `APPLYPILOT_VAULT_KEY`) and never returned to the browser.
+   - Fetch, open a listing and press **Open application** to apply on the employer/Adzuna page, then **Track as manual**; mark it applied once submitted.
+
+6. **Instahyre (public job-search feed, assisted apply)**
+   - In **Instahyre → Connect**, optionally enter **Skills / keywords** (comma separated, e.g. `python, fastapi`). Instahyre matches **all** listed skills; leave it blank to use the first two skills from your profile.
+   - Set **Maximum jobs per fetch** (5–30; default 15). Each job takes one extra polite description request, so larger values take longer and may hit Instahyre's rate limit.
+   - Leave **Third-party sourced listings** on *Hide sourced copies* unless you want mirrored employer postings too. No credentials needed.
+   - After **Fetch now**, open a matched job and press **Open application** (or **Track as manual** first); it opens the Instahyre posting. Sign in there, apply, and click **Mark as applied** on the tracked application once submitted. If Instahyre shows a Cloudflare challenge or rate limit, the fetch reports it as an error and ApplyPilot does not attempt to bypass it.
 
 Automation is best-effort: employers change their forms. When a form can't be handled safely, the application ends as **Failed** with a clear reason and you can retry or apply manually. You are responsible for complying with each employer's and platform's terms.
 
@@ -175,7 +212,7 @@ Sources without a standard fillable form (Remote OK, Adzuna) create a `manual` a
 │  ├─ FetchScheduler (app/scheduler.py)  APScheduler interval trigger               │
 │  ├─ Resume parsing · Matching · Tailoring · LLM rewrite (app/*.py)                │
 │  ├─ Platform adapters (app/platforms/)  demo · greenhouse · lever · remoteok ·    │
-│  │                                      adzuna  (add new adapters here)            │
+│  │                                      adzuna · instahyre  (add new adapters here)│
 │  ├─ Automation (app/automation/)  Playwright + DOM extraction + field mapping     │
 │  ├─ Vault (app/security.py)  Fernet encryption for platform secrets               │
 │  └─ Demo Board (app/demo_board.py)  /demo-board HTML pages + multipart form       │
@@ -214,7 +251,7 @@ applypilot/
 │  ├─ tailoring.py              # deterministic tailoring + PDF/DOCX renderers
 │  ├─ llm.py                    # optional Claude rewrite + fallback
 │  ├─ textutil.py               # HTML stripping, tokens, keywords, helpers
-│  ├─ platforms/                # base contract + demo, greenhouse, lever, remoteok, adzuna
+│  ├─ platforms/                # base contract + demo, greenhouse, lever, remoteok, adzuna, instahyre
 │  ├─ automation/               # dom.py (in-page JS), fields.py (mapping), browser.py (Playwright)
 │  ├─ demo_board.py             # built-in sandbox employer site
 │  └─ static/                   # index.html, styles.css, js/*.js, favicon.svg
@@ -297,13 +334,13 @@ python -m playwright install chromium    # required for the E2E browser test
 python -m pytest
 ```
 
-**47 tests pass locally** (Python 3.13, Windows 10), covering:
+**50 tests pass locally** (Python 3.13, Windows 10), covering:
 
 - skill extraction & canonicalisation, match scoring/explanation/ordering, fallbacks;
 - resume parsing (TXT, DOCX round-trip, generated PDF round-trip) and tailoring facts/validation/rendering;
 - vault encryption/decryption and key handling;
 - field classification and mapping rules (EEO decline variants, country-specific work auth, custom-answer near-miss rejection, required-field gating, option validation);
-- platform adapters with mocked HTTP (Greenhouse, Lever, RemoteOK, Adzuna parsing/validation/errors);
+- platform adapters with mocked HTTP (Greenhouse, Lever, RemoteOK, Adzuna, Instahyre parsing/validation/errors, sourced-listing filtering, Cloudflare-block handling);
 - API lifecycle with `TestClient` (profile, resume upload/validation, credential masking, quickstart fetch, filters, tailoring downloads, scheduler settings, manual applications, conflict rules);
 - **full browser E2E** (`tests/test_e2e_demo.py`): starts a real uvicorn server, seeds sample data, tailors a resume, runs headless Chromium to prefill the Demo Board form, verifies fields and screenshots, blocks approval when a required field is cleared, approves with an edit, confirms the employer received the exact edited values and tailored PDF, and checks duplicate-prevention/withdraw/retry flows.
 

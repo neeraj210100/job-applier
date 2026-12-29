@@ -486,6 +486,7 @@ a.stat-card:hover { text-decoration: none; transform: translateY(-2px); box-shad
 .platform-icon.remoteok { background: #fff7ed; color: #c2410c; }
 .platform-icon.adzuna { background: #fdf2f8; color: #be185d; }
 .platform-icon.demo { background: #f5f3ff; color: #6d28d9; }
+.platform-icon.instahyre { background: #ecfeff; color: #0e7490; }
 .platform-name { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
 .platform-tag { color: var(--muted); font-size: 12px; }
 .platform-desc { color: #475467; font-size: 13px; line-height: 1.55; margin: 0 0 11px; flex: 1; }

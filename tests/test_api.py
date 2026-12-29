@@ -40,9 +40,10 @@ def test_health_meta_dashboard_and_shell(client):
     assert client.get("/static/styles.css").status_code == 200
     catalog = client.get("/api/platforms").json()["catalog"]
     by_key = {c["key"]: c for c in catalog}
-    assert set(by_key) == {"demo", "greenhouse", "lever", "remoteok", "adzuna"}
+    assert set(by_key) == {"demo", "greenhouse", "lever", "remoteok", "adzuna", "instahyre"}
     assert by_key["greenhouse"]["auto_apply"] is True and by_key["lever"]["auto_apply"] is True
     assert by_key["adzuna"]["auto_apply"] is False and len(by_key["adzuna"]["credential_fields"]) == 2
+    assert by_key["instahyre"]["auto_apply"] is False and by_key["instahyre"]["credential_fields"] == []
 
 
 def test_profile_save_normalizes_fields(client):

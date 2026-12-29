@@ -153,10 +153,10 @@
     return '#';
   };
 
-  const PLATFORM_NAMES = { demo: 'Demo Board', greenhouse: 'Greenhouse', lever: 'Lever', remoteok: 'Remote OK', adzuna: 'Adzuna' };
+  const PLATFORM_NAMES = { demo: 'Demo Board', greenhouse: 'Greenhouse', lever: 'Lever', remoteok: 'Remote OK', adzuna: 'Adzuna', instahyre: 'Instahyre' };
   AP.platformName = function (key) { return PLATFORM_NAMES[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Source'); };
   AP.platformInitials = function (key) {
-    return ({ demo: 'DB', greenhouse: 'GH', lever: 'LV', remoteok: 'RO', adzuna: 'AZ' }[key]) || AP.platformName(key).slice(0, 2).toUpperCase();
+    return ({ demo: 'DB', greenhouse: 'GH', lever: 'LV', remoteok: 'RO', adzuna: 'AZ', instahyre: 'IH' }[key]) || AP.platformName(key).slice(0, 2).toUpperCase();
   };
 
   const STATUS_LABELS = {
