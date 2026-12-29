@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+log = logging.getLogger("applypilot")
 
 
 def _load_dotenv(path: Path) -> None:
@@ -44,6 +48,51 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
+_DATA_SUBDIRS = ("uploads", "tailored", "screenshots", "covers", "demo_uploads")
+
+
+def _prepare_data_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    for sub in _DATA_SUBDIRS:
+        (path / sub).mkdir(parents=True, exist_ok=True)
+    if not os.access(path, os.W_OK):
+        raise PermissionError(f"data directory is not writable: {path}")
+
+
+def _candidate_data_dirs(requested: Path) -> list[Path]:
+    """Where to look for a writable data dir, in order of preference."""
+    candidates = [requested]
+    posix = requested.as_posix()
+    # A path like /app/data only exists inside the Docker image (WORKDIR /app).
+    # On hosts that run the repo from another directory (e.g. Render's native
+    # Python runtime), map it onto the project directory instead.
+    if posix == "/app" or posix.startswith("/app/"):
+        rel = posix[len("/app"):].lstrip("/")
+        candidates.append(BASE_DIR / rel if rel else BASE_DIR)
+    candidates.append(BASE_DIR / "data")
+    candidates.append(Path(tempfile.gettempdir()) / "applypilot-data")
+
+    unique: list[Path] = []
+    for candidate in candidates:
+        candidate = candidate.resolve()
+        if candidate not in unique:
+            unique.append(candidate)
+    return unique
+
+
+def _resolve_data_dir(requested: Path) -> tuple[Path, OSError | None]:
+    first_exc: OSError | None = None
+    for candidate in _candidate_data_dirs(requested):
+        try:
+            _prepare_data_dir(candidate)
+        except OSError as exc:
+            if first_exc is None:
+                first_exc = exc
+            continue
+        return candidate, first_exc
+    return requested, first_exc
+
+
 @dataclass
 class Settings:
     """All mutable state lives under ``data_dir``; nothing is written elsewhere."""
@@ -60,16 +109,19 @@ class Settings:
     max_upload_bytes: int = 10 * 1024 * 1024
 
     def __post_init__(self) -> None:
-        self.data_dir = Path(self.data_dir).expanduser().resolve()
-        try:
-            self.data_dir.mkdir(parents=True, exist_ok=True)
-            for sub in ("uploads", "tailored", "screenshots", "covers", "demo_uploads"):
-                (self.data_dir / sub).mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
+        requested = Path(self.data_dir).expanduser().resolve()
+        resolved, first_exc = _resolve_data_dir(requested)
+        if first_exc is not None and resolved == requested:
             raise RuntimeError(
-                f"Cannot create or write to the data directory {self.data_dir}: {exc}. "
+                f"Cannot create or write to the data directory {requested}: {first_exc}. "
                 "Set APPLYPILOT_DATA_DIR to a writable location."
-            ) from exc
+            ) from first_exc
+        self.data_dir = resolved
+        if first_exc is not None:
+            log.warning(
+                "Data directory %s is not writable (%s); using %s instead.",
+                requested, first_exc, self.data_dir,
+            )
         if not self.public_base_url:
             self.public_base_url = f"http://{self.host}:{self.port}"
         self.public_base_url = self.public_base_url.rstrip("/")

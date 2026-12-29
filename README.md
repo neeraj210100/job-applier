@@ -268,6 +268,13 @@ Copy `.env.example` to `.env` (loaded automatically) or export variables in your
 
 Runtime settings in **Automation**: periodic fetching on/off, interval (5–1440 min), minimum match score (0–100), auto-tailor top new matches, AI rewrite.
 
+### Deploying on Render
+
+- **Docker**: Render uses the root `Dockerfile` (Playwright base image). All state lives under `/data`, which the image creates and makes writable.
+- **Native Python runtime**: the filesystem outside the repo is read-only, so `APPLYPILOT_DATA_DIR=/app/data` (valid only inside the Docker image) fails with `PermissionError: '/app'`. Leave `APPLYPILOT_DATA_DIR` unset (defaults to `./data` in the repo) or point it at a writable path/mounted disk. If `/app/...` is configured on a native runtime, ApplyPilot automatically remaps it to the same relative path in the project directory and logs a warning.
+- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Add `playwright install chromium` (plus OS dependencies) to the build command if you rely on form automation. Data on Render's ephemeral disk resets on redeploy unless you attach a persistent disk.
+
 ---
 
 ## Security & privacy
